@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Trade Pro - Smooth 60FPS Trading</title>
+    <style>
+        :root {
+            --bg-color: #0b0e11;
+            --panel-bg: #181a20;
+            --text-main: #EAECEF;
+            --up-color: #0ECB81;
+            --down-color: #F6465D;
+            --border: #2B3139;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        /* Header */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background-color: var(--panel-bg); border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; z-index: 5; }
+        .logo { font-size: 18px; font-weight: bold; color: #fCD535; letter-spacing: 1px; }
+        
+        /* Live & Real-time Clock Style */
+        .header-info { display: flex; align-items: center; gap: 15px; }
+        .live-badge { background: rgba(14, 203, 129, 0.2); color: #0ECB81; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 6px; border: 1px solid rgba(14, 203, 129, 0.4); }
+        .live-dot { width: 7px; height: 7px; background: #0ECB81; border-radius: 50%; display: inline-block; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(1.3); } 100% { opacity: 1; transform: scale(1); } }
+        .real-time-clock { font-size: 13px; color: #fCD535; font-family: monospace; font-weight: bold; background: #0b0e11; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border); }
+
+        .balance-sec { display: flex; align-items: center; gap: 12px; }
+        .balance { font-size: 16px; font-weight: bold; }
+        .admin-btn { background: #2B3139; color: white; border: 1px solid var(--border); padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 12px; }
+        
+        /* Admin Panel Control Bar */
+        .admin-panel { display: none; background: #1e2329; padding: 8px 15px; border-bottom: 1px solid var(--border); gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+        .admin-panel span { font-size: 12px; color: #fCD535; font-weight: bold; }
+        .admin-panel button { padding: 4px 10px; font-size: 11px; border-radius: 4px; border: none; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-pump { background: #0ECB81; }
+        .btn-dump { background: #F6465D; }
+        .btn-force-win { background: #2b825c; }
+        .btn-force-loss { background: #a22938; }
+        .btn-reset { background: #474d57; }
+        .btn-super-ai { background: #9c27b0; border: 1px solid #ba68c8; }
+
+        /* Workspace */
+        .workspace { display: flex; flex: 1; overflow: hidden; flex-direction: row; }
+        
+        /* Chart Area */
+        .chart-container { flex: 3; position: relative; border-right: 1px solid var(--border); background-color: #080a0d; min-height: 250px; }
+        #aiChart { width: 100%; height: 100%; display: block; }
+        
+        /* Sidebar */
+        .sidebar { flex: 1; background-color: var(--panel-bg); padding: 15px; display: flex; flex-direction: column; gap: 15px; min-width: 280px; overflow-y: auto; }
+        
+        .control-group { display: flex; flex-direction: column; gap: 6px; }
+        .control-group label { font-size: 12px; color: #848E9C; }
+        select, input { width: 100%; padding: 10px; background: var(--bg-color); border: 1px solid var(--border); color: white; border-radius: 5px; outline: none; font-size: 14px; }
+        
+        .durations { display: flex; gap: 8px; }
+        .time-btn { flex: 1; padding: 10px; background: var(--bg-color); border: 1px solid var(--border); color: white; cursor: pointer; border-radius: 5px; font-size: 13px; }
+        .time-btn.active { background: #fCD535; color: black; border: none; font-weight: bold; }
+        
+        .trade-btns { display: flex; gap: 10px; margin-top: 5px; }
+        .btn-up { flex: 1; padding: 14px; background: var(--up-color); border: none; border-radius: 5px; color: white; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.2s; }
+        .btn-up:active { opacity: 0.8; transform: scale(0.98); }
+        .btn-down { flex: 1; padding: 14px; background: var(--down-color); border: none; border-radius: 5px; color: white; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.2s; }
+        .btn-down:active { opacity: 0.8; transform: scale(0.98); }
+
+        /* Inbox / History Styles */
+        .inbox { margin-top: 10px; flex: 1; overflow-y: auto; }
+        .inbox-title { font-size: 13px; color: #848E9C; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 8px; }
+        .trade-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg-color); margin-bottom: 8px; border-radius: 6px; font-size: 12px; }
+        .trade-item.win { border-left: 4px solid var(--up-color); }
+        .trade-item.loss { border-left: 4px solid var(--down-color); }
+        
+        .badge-profit { background: rgba(14, 203, 129, 0.15); color: #0ECB81; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 13px; }
+        .badge-loss { background: rgba(246, 70, 93, 0.15); color: #F6465D; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 13px; }
+
+        /* Floating Active Trade Box */
+        .active-trade { position: absolute; top: 15px; left: 15px; background: rgba(24, 26, 32, 0.9); padding: 8px 15px; border: 1px solid var(--border); border-radius: 6px; display: none; z-index: 10; color: #fCD535; font-size: 12px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+
+        /* Result Alert Popups */
+        .result-modal { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.7); background: #181a20; padding: 20px 30px; border-radius: 12px; display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); opacity: 0; box-shadow: 0 10px 30px rgba(0,0,0,0.8); text-align: center; }
+        .result-modal.show { transform: translate(-50%, -50%) scale(1); opacity: 1; display: flex; }
+        .result-modal.win-modal { border: 2px solid var(--up-color); box-shadow: 0 0 25px rgba(14, 203, 129, 0.4); }
+        .result-modal.loss-modal { border: 2px solid var(--down-color); box-shadow: 0 0 25px rgba(246, 70, 93, 0.4); }
+        
+        .result-title { font-size: 14px; color: #848E9C; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        .result-amount { font-size: 28px; font-weight: bold; margin-bottom: 5px; }
+        .result-modal.win-modal .result-amount { color: var(--up-color); }
+        .result-modal.loss-modal .result-amount { color: var(--down-color); }
+
+        /* Mobile View Fixes */
+        @media (max-width: 768px) {
+            body { overflow-y: auto; }
+            .workspace { flex-direction: column; overflow-y: visible; }
+            .chart-container { height: 55vh; flex: none; border-right: none; border-bottom: 1px solid var(--border); }
+            .sidebar { min-width: 100%; flex: none; padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">AI TRADE PRO</div>
+        <div class="header-info">
+            <div class="real-time-clock" id="liveClock">00:00:00 AM</div>
+            <div class="live-badge"><span class="live-dot"></span> LIVE</div>
+        </div>
+        <div class="balance-sec">
+            <div class="balance">Balance: $<span id="userBalance">1000.00</span></div>
+            <button class="admin-btn" onclick="adminLogin()">Admin Login</button>
+        </div>
+    </div>
+
+    <!-- Admin Panel Control -->
+    <div class="admin-panel" id="adminControlPanel">
+        <span>⚙️ ADMIN MANIPULATION:</span>
+        <button class="btn-pump" onclick="setAdminBias(2)">Force PUMP ⬆️</button>
+        <button class="btn-dump" onclick="setAdminBias(-2)">Force DUMP ⬇️</button>
+        <button class="btn-force-win" onclick="forceTradeResult('WIN')">Force WIN 🏆</button>
+        <button class="btn-force-loss" onclick="forceTradeResult('LOSS')">Force LOSS ❌</button>
+        <button class="btn-super-ai" id="superAiBtn" onclick="toggleSuperAI()">🤖 Super AI: OFF</button>
+        <button class="btn-reset" onclick="setAdminBias(0)">Auto AI 🤖</button>
+    </div>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+        <div class="chart-container" id="chartParent">
+            <canvas id="aiChart"></canvas>
+            
+            <div class="active-trade" id="activeTradePopup">
+                Trade Active... Time: <span id="tradeTimer">0</span>s
+            </div>
+
+            <!-- Animated Profit / Loss Result Popup -->
+            <div class="result-modal" id="resultModal">
+                <div class="result-title" id="resTitle">Trade Result</div>
+                <div class="result-amount" id="resAmount">+ $0.00</div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="control-group">
+                <label>Currency Pair</label>
+                <select id="currencyPair" onchange="changePair()">
+                    <option value="STD/ETC">STD/ETC</option>
+                    <option value="STD/GOLD">STD/GOLD</option>
+                    <option value="STD/SILVER">STD/SILVER</option>
+                    <option value="STD/RUBY">STD/RUBY</option>
+                    <option value="STD/DAIMOND">STD/DAIMOND</option>
+                    <option value="STD/7TH HEM">STD/7TH HEM</option>
+                    <option value="STD/8TH HEM">STD/8TH HEM</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Amount (USD)</label>
+                <input type="number" id="tradeAmount" value="10" min="1">
+            </div>
+
+            <div class="control-group">
+                <label>Duration</label>
+                <div class="durations">
+                    <button class="time-btn active" onclick="setDuration(5, this)">5s</button>
+                    <button class="time-btn" onclick="setDuration(10, this)">10s</button>
+                    <button class="time-btn" onclick="setDuration(20, this)">20s</button>
+                </div>
+            </div>
+
+            <div class="trade-btns">
+                <button class="btn-up" onclick="placeTrade('UP')">UP ⬆️</button>
+                <button class="btn-down" onclick="placeTrade('DOWN')">DOWN ⬇️</button>
+            </div>
+
+            <div class="inbox">
+                <div class="inbox-title">Trade History / Inbox</div>
+                <div id="historyList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // System Variables
+        let balance = 1000.00;
+        let currentDuration = 5;
+        let isTrading = false;
+        let activeTradeData = null;
+        let adminBias = 0; 
+        let forcedResult = null; 
+        let superAIActive = false;
+        let superAITimer = null;
+
+        // Real-Time Clock & Live Ticker Update
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('liveClock').innerText = now.toLocaleTimeString();
+        }, 1000);
+
+        // Canvas Setup
+        const canvas = document.getElementById('aiChart');
+        const ctx = canvas.getContext('2d');
+        const parent = document.getElementById('chartParent');
+
+        function resizeCanvas() {
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 60FPS Fluid Animation Variables
+        let candles = [];
+        let currentPrice = 100.00;
+        let targetPrice = 100.00;
+
+        // Populate initial candles
+        for (let i = 0; i < 35; i++) {
+            let open = currentPrice;
+            let close = open + (Math.random() - 0.5) * 2;
+            let high = Math.max(open, close) + Math.random() * 0.8;
+            let low = Math.min(open, close) - Math.random() * 0.8;
+            currentPrice = close;
+            candles.push({ open, high, low, close });
+        }
+        targetPrice = currentPrice;
+
+        // Real-Time Price Noise Tick Generator
+        setInterval(() => {
+            let randomDelta = (Math.random() - 0.49) * 0.9;
+            targetPrice += randomDelta + adminBias;
+        }, 120);
+
+        // Candle Push Loop (New Candle every 2.5s)
+        setInterval(() => {
+            candles.shift();
+            candles.push({
+                open: currentPrice,
+                high: currentPrice,
+                low: currentPrice,
+                close: currentPrice
+            });
+        }, 2500);
+
+        // 60FPS Render Loop
+        function renderLoop() {
+            // Smooth Interpolation for Liquid Movement
+            currentPrice += (targetPrice - currentPrice) * 0.08;
+
+            let lastCandle = candles[candles.length - 1];
+            if (lastCandle) {
+                lastCandle.close = currentPrice;
+                lastCandle.high = Math.max(lastCandle.high, currentPrice);
+                lastCandle.low = Math.min(lastCandle.low, currentPrice);
+            }
+
+            drawChart();
+            requestAnimationFrame(renderLoop);
+        }
+        requestAnimationFrame(renderLoop);
+
+        // Professional Canvas Chart Drawer
+        function drawChart() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            let minPrice = Math.min(...candles.map(c => c.low));
+            let maxPrice = Math.max(...candles.map(c => c.high));
+            
+            if (activeTradeData) {
+                minPrice = Math.min(minPrice, activeTradeData.entryPrice);
+                maxPrice = Math.max(maxPrice, activeTradeData.entryPrice);
+            }
+            let priceRange = (maxPrice - minPrice) || 1;
+            let candleWidth = (canvas.width - 70) / candles.length;
+
+            // Draw Candlesticks
+            candles.forEach((c, index) => {
+                let x = index * candleWidth + 10;
+
+                let openY = canvas.height - ((c.open - minPrice) / priceRange) * (canvas.height - 80) - 40;
+                let closeY = canvas.height - ((c.close - minPrice) / priceRange) * (canvas.height - 80) - 40;
+                let highY = canvas.height - ((c.high - minPrice) / priceRange) * (canvas.height - 80) - 40;
+                let lowY = canvas.height - ((c.low - minPrice) / priceRange) * (canvas.height - 80) - 40;
+
+                let isUp = c.close >= c.open;
+                let color = isUp ? '#0ECB81' : '#F6465D';
+
+                // Wick Line
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(x + candleWidth / 2, highY);
+                ctx.lineTo(x + candleWidth / 2, lowY);
+                ctx.stroke();
+
+                // Candle Body
+                ctx.fillStyle = color;
+                let bodyHeight = Math.max(Math.abs(closeY - openY), 2);
+                ctx.fillRect(x + 2, Math.min(openY, closeY), candleWidth - 4, bodyHeight);
+            });
+
+            // Live Price Pulsating Line
+            let liveY = canvas.height - ((currentPrice - minPrice) / priceRange) * (canvas.height - 80) - 40;
+            ctx.strokeStyle = '#fCD535';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(0, liveY);
+            ctx.lineTo(canvas.width - 60, liveY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Live Price Tag on Right Edge
+            ctx.fillStyle = '#fCD535';
+            ctx.fillRect(canvas.width - 60, liveY - 10, 58, 20);
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 10px Arial';
+            ctx.fillText(currentPrice.toFixed(2), canvas.width - 55, liveY + 3);
+
+            // User Active Trade Line (Green for UP, Red for DOWN)
+            if (activeTradeData) {
+                let tradeY = canvas.height - ((activeTradeData.entryPrice - minPrice) / priceRange) * (canvas.height - 80) - 40;
+                let markColor = activeTradeData.direction === 'UP' ? '#0ECB81' : '#F6465D';
+
+                // Horizontal Line
+                ctx.strokeStyle = markColor;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 3]);
+                ctx.beginPath();
+                ctx.moveTo(0, tradeY);
+                ctx.lineTo(canvas.width - 60, tradeY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Trade Marker Badge
+                ctx.fillStyle = markColor;
+                ctx.fillRect(10, tradeY - 12, 110, 24);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px Arial';
+                ctx.fillText(`${activeTradeData.direction} @ $${activeTradeData.entryPrice.toFixed(2)}`, 15, tradeY + 4);
+            }
+        }
+
+        // Place Trade System
+        function placeTrade(direction) {
+            if(isTrading) return alert("A trade is already active!");
+            let amount = parseFloat(document.getElementById('tradeAmount').value);
+            if(isNaN(amount) || amount <= 0) return alert("Enter a valid amount!");
+            if(amount > balance) return alert("Insufficient Balance!");
+
+            balance -= amount;
+            document.getElementById('userBalance').innerText = balance.toFixed(2);
+            
+            isTrading = true;
+            activeTradeData = {
+                direction: direction,
+                entryPrice: currentPrice,
+                amount: amount,
+                pair: document.getElementById('currencyPair').value
+            };
+            
+            let popup = document.getElementById('activeTradePopup');
+            let timerDisplay = document.getElementById('tradeTimer');
+            popup.style.display = 'block';
+            let timeLeft = currentDuration;
+            timerDisplay.innerText = timeLeft;
+
+            let countdown = setInterval(() => {
+                timeLeft--;
+                timerDisplay.innerText = timeLeft;
+                if(timeLeft <= 0) {
+                    clearInterval(countdown);
+                    popup.style.display = 'none';
+                    resolveTrade();
+                }
+            }, 1000);
+        }
+
+        // Trade Calculation & Result Animation
+        function resolveTrade() {
+            let entryPrice = activeTradeData.entryPrice;
+            let direction = activeTradeData.direction;
+            let amount = activeTradeData.amount;
+            let pair = activeTradeData.pair;
+            
+            // Force manipulation overrides or Super AI override
+            if (forcedResult === 'WIN') {
+                if (direction === 'UP') targetPrice = entryPrice + 1.8;
+                else targetPrice = entryPrice - 1.8;
+                currentPrice = targetPrice;
+            } else if (forcedResult === 'LOSS') {
+                if (direction === 'UP') targetPrice = entryPrice - 1.8;
+                else targetPrice = entryPrice + 1.8;
+                currentPrice = targetPrice;
+            }
+
+            let exitPrice = currentPrice;
+            let isWin = false;
+
+            if (direction === 'UP' && exitPrice > entryPrice) isWin = true;
+            if (direction === 'DOWN' && exitPrice < entryPrice) isWin = true;
+
+            let profit = 0;
+            if (isWin) {
+                profit = amount * 1.85; // 85% Profit
+                balance += profit;
+            }
+
+            document.getElementById('userBalance').innerText = balance.toFixed(2);
+
+            // Pop-up Screen Notification
+            showResultModal(isWin, isWin ? (profit - amount) : amount);
+
+            // Update Inbox History with Explicit Green (+) & Red (-) Badges
+            let historyList = document.getElementById('historyList');
+            let item = document.createElement('div');
+            item.className = `trade-item ${isWin ? 'win' : 'loss'}`;
+            item.innerHTML = `
+                <div>
+                    <strong>${pair}</strong> [${direction}]<br>
+                    <span style="color:#848E9C; font-size: 11px;">Entry: $${entryPrice.toFixed(2)} | Exit: $${exitPrice.toFixed(2)}</span>
+                </div>
+                <div>
+                    <span class="${isWin ? 'badge-profit' : 'badge-loss'}">
+                        ${isWin ? '+ $' + (profit - amount).toFixed(2) : '- $' + amount.toFixed(2)}
+                    </span>
+                </div>
+            `;
+            historyList.prepend(item);
+
+            // Reset Trade States (unless Super AI keeps forced control)
+            isTrading = false;
+            activeTradeData = null;
+            if (!superAIActive) {
+                forcedResult = null;
+            }
+        }
+
+        // Result Pop-up Function
+        function showResultModal(isWin, amount) {
+            let modal = document.getElementById('resultModal');
+            let resTitle = document.getElementById('resTitle');
+            let resAmount = document.getElementById('resAmount');
+
+            if (isWin) {
+                modal.className = "result-modal win-modal show";
+                resTitle.innerText = "PROFIT WIN 🏆";
+                resAmount.innerText = "+ $" + amount.toFixed(2);
+            } else {
+                modal.className = "result-modal loss-modal show";
+                resTitle.innerText = "TRADE LOSS ❌";
+                resAmount.innerText = "- $" + amount.toFixed(2);
+            }
+
+            setTimeout(() => {
+                modal.className = "result-modal";
+            }, 2500);
+        }
+
+        // Pair Change Effect
+        function changePair() {
+            candles = [];
+            currentPrice = 100 + Math.random() * 50;
+            for (let i = 0; i < 35; i++) {
+                let open = currentPrice;
+                let close = open + (Math.random() - 0.5) * 2;
+                let high = Math.max(open, close) + Math.random() * 0.8;
+                let low = Math.min(open, close) - Math.random() * 0.8;
+                currentPrice = close;
+                candles.push({ open, high, low, close });
+            }
+            targetPrice = currentPrice;
+        }
+
+        // Admin System Controls
+        function adminLogin() {
+            let pass = prompt("Enter Admin Password:");
+            if(pass === "narutotx12") {
+                alert("Admin Panel Activated!");
+                balance = 99999999.00;
+                document.getElementById('userBalance').innerText = balance.toFixed(2);
+                document.getElementById('adminControlPanel').style.display = 'flex';
+            } else {
+                alert("Incorrect Password!");
+            }
+        }
+
+        function setAdminBias(val) { adminBias = val; }
+        function forceTradeResult(res) { forcedResult = res; alert(`Forced Next Outcome: ${res}`); }
+        
+        // Super AI Computer Autonomous Control System
+        function toggleSuperAI() {
+            superAIActive = !superAIActive;
+            let btn = document.getElementById('superAiBtn');
+            if (superAIActive) {
+                btn.innerText = "🤖 Super AI: ON (Active)";
+                btn.style.background = "#e91e63";
+                alert("Super AI Computer activated! AI is now autonomously controlling all markets and market trends.");
+                
+                // Autonomous AI Master Loop
+                superAITimer = setInterval(() => {
+                    if (!superAIActive) return;
+                    // AI automatically fluctuates markets and decides market outcomes
+                    let biases = [3, -3, 4, -4, 0];
+                    adminBias = biases[Math.floor(Math.random() * biases.length)];
+                    
+                    // If a trade is active, Super AI autonomously manages win/loss ratio (e.g. 70% win for AI control)
+                    if (isTrading && activeTradeData) {
+                        forcedResult = Math.random() > 0.3 ? 'WIN' : 'LOSS';
+                    }
+                }, 2500);
+            } else {
+                btn.innerText = "🤖 Super AI: OFF";
+                btn.style.background = "#9c27b0";
+                clearInterval(superAITimer);
+                adminBias = 0;
+                forcedResult = null;
+                alert("Super AI Autonomous Control deactivated.");
+            }
+        }
+
+        function setDuration(sec, btn) {
+            currentDuration = sec;
+            document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+    </script>
+</body>
+</html>
